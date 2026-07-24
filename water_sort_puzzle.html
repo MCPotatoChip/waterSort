@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Water Sort Puzzle - 500 Levels & Shop</title>
+    <!-- Tailwind CSS for utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Inter:wght@400;600;700&display=swap');
+
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+            --glass-bg: rgba(255, 255, 255, 0.08);
+            --glass-border: rgba(255, 255, 255, 0.35);
+            --glass-glow: rgba(255, 255, 255, 0.15);
+        }
+
+        body {
+            font-family: 'Fredoka', 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            color: white;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Bottle Container & Tilt Physics */
+        .bottle-wrapper {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: bottom center;
+            padding: 10px;
+        }
+
+        .bottle-wrapper:hover {
+            transform: translateY(-5px);
+        }
+
+        .bottle-wrapper.selected {
+            transform: translateY(-22px) scale(1.04);
+        }
+
+        .bottle-wrapper.pouring-right {
+            transform: translate(35px, -35px) rotate(60deg);
+            z-index: 40;
+        }
+
+        .bottle-wrapper.pouring-left {
+            transform: translate(-35px, -35px) rotate(-60deg);
+            z-index: 40;
+        }
+
+        /* Bottle Vessel Styles */
+        .bottle {
+            width: 48px;
+            position: relative;
+            border: 3px solid var(--glass-border);
+            border-top: none;
+            border-bottom-left-radius: 24px;
+            border-bottom-right-radius: 24px;
+            background: rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column-reverse;
+            box-shadow: 
+                inset -5px 0 10px rgba(0, 0, 0, 0.3),
+                inset 5px 0 10px rgba(255, 255, 255, 0.2),
+                0 10px 20px rgba(0, 0, 0, 0.4);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        /* Glass Lip Header */
+        .bottle-lip {
+            width: 56px;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.25);
+            border: 2px solid var(--glass-border);
+            border-radius: 5px;
+            margin-bottom: -2px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            z-index: 2;
+        }
+
+        /* Rock Sink Special Bottle Styling */
+        .bottle.rock-sink {
+            border-color: #64748b;
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
+            clip-path: polygon(0% 0%, 100% 0%, 92% 100%, 8% 100%);
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8), 0 8px 16px rgba(0,0,0,0.6);
+        }
+
+        .bottle.rock-sink .bottle-lip {
+            background: #475569;
+            border-color: #64748b;
+        }
+
+        /* Filtered Bottle Badge */
+        .filter-badge {
+            position: absolute;
+            top: -24px;
+            background: rgba(0,0,0,0.75);
+            border: 1.5px solid gold;
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            font-weight: bold;
+            color: gold;
+            box-shadow: 0 0 8px rgba(255, 215, 0, 0.5);
+            z-index: 10;
+        }
+
+        /* Water Layer & Wave Meniscus */
+        .water-layer {
+            width: 100%;
+            transition: height 0.35s ease-in-out, background-color 0.3s;
+            position: relative;
+        }
+
+        .water-layer::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.35);
+            border-radius: 50%;
+            transform: translateY(-50%);
+        }
+
+        /* Blind/Mystery Hidden Layer Overlay */
+        .water-layer.hidden-layer {
+            background-color: #334155 !important;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .water-layer.hidden-layer::before {
+            content: '?';
+            font-size: 16px;
+            font-weight: 800;
+            color: rgba(255, 255, 255, 0.6);
+            animation: pulse-question 1.5s infinite alternate;
+        }
+
+        @keyframes pulse-question {
+            0% { opacity: 0.4; transform: scale(0.9); }
+            100% { opacity: 1; transform: scale(1.1); }
+        }
+
+        /* Pouring Liquid Stream Animation */
+        .pour-stream {
+            position: absolute;
+            width: 8px;
+            border-radius: 4px;
+            z-index: 50;
+            pointer-events: none;
+            transition: height 0.15s ease-in;
+            box-shadow: 0 0 8px rgba(255,255,255,0.4);
+        }
+
+        /* Confetti Effect */
+        .confetti-particle {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            z-index: 100;
+            pointer-events: none;
+            animation: confetti-fall linear forwards;
+        }
+
+        @keyframes confetti-fall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* Custom Modal Animations */
+        .modal-overlay {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-box {
+            transform: scale(0.8) translateY(20px);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .modal-overlay.active .modal-box {
+            transform: scale(1) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Header Bar -->
+    <header class="w-full max-w-2xl px-4 pt-4 pb-2 flex justify-between items-center">
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-3">
+            <i class="fas fa-trophy text-amber-400 text-xl"></i>
+            <div>
+                <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Level</div>
+                <div class="text-xl font-bold text-white"><span id="lbl-level">1</span> <span class="text-xs text-slate-400">/ 500</span></div>
+            </div>
+        </div>
+
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-3">
+            <i class="fas fa-shoe-prints text-cyan-400 text-xl"></i>
+            <div>
+                <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Moves</div>
+                <div class="text-xl font-bold text-cyan-300" id="lbl-moves">0</div>
+            </div>
+        </div>
+
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-3 border-amber-500/40">
+            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center text-slate-900 font-black text-sm shadow-lg shadow-amber-500/30">
+                🪙
+            </div>
+            <div>
+                <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Coins</div>
+                <div class="text-xl font-bold text-amber-300" id="lbl-coins">0</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Power-Up Shop Bar -->
+    <section class="w-full max-w-2xl px-4 py-2 flex justify-center gap-3">
+        <button id="btn-powerup-add" onclick="Game.buyAddBottle()" class="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 hover:border-emerald-400/50 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none group">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 group-hover:bg-emerald-500 group-hover:text-slate-950 transition-colors">
+                <i class="fas fa-flask-plus text-base"></i>
+            </div>
+            <div class="text-left">
+                <div class="text-xs font-bold text-white">+1 Bottle</div>
+                <div class="text-xs font-semibold text-amber-400">🪙 50</div>
+            </div>
+        </button>
+
+        <button id="btn-powerup-shuffle" onclick="Game.buySingleShuffle()" class="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 hover:border-purple-400/50 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none group">
+            <div class="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300 group-hover:bg-purple-500 group-hover:text-slate-950 transition-colors">
+                <i class="fas fa-shuffle text-base"></i>
+            </div>
+            <div class="text-left">
+                <div class="text-xs font-bold text-white">Shuffle 1</div>
+                <div class="text-xs font-semibold text-amber-400">🪙 30</div>
+            </div>
+        </button>
+    </section>
+
+    <!-- Main Game Board Canvas -->
+    <main class="flex-grow w-full max-w-3xl flex flex-col justify-center items-center p-4 relative">
+        <div id="game-board" class="flex flex-wrap justify-center items-end gap-x-4 gap-y-8 min-h-[260px] p-2">
+            <!-- Dynamic Bottle elements generated via JS -->
+        </div>
+    </main>
+
+    <!-- Action Controls Bar -->
+    <footer class="w-full max-w-xl px-4 pb-6 flex justify-center gap-4">
+        <button id="btn-restart" onclick="Game.restartLevel()" class="glass-panel px-5 py-3 rounded-2xl font-bold text-slate-200 hover:text-white hover:bg-slate-800/80 active:scale-95 transition-all flex items-center gap-2">
+            <i class="fas fa-rotate-left text-red-400"></i> Restart
+        </button>
+        <button id="btn-undo" onclick="Game.undoMove()" disabled class="glass-panel px-5 py-3 rounded-2xl font-bold text-slate-200 hover:text-white hover:bg-slate-800/80 active:scale-95 transition-all flex items-center gap-2 disabled:opacity-30 disabled:pointer-events-none">
+            <i class="fas fa-reply text-yellow-400"></i> Undo
+        </button>
+        <button id="btn-info" onclick="Game.showLevelHelp()" class="glass-panel px-4 py-3 rounded-2xl font-bold text-slate-200 hover:text-white hover:bg-slate-800/80 active:scale-95 transition-all">
+            <i class="fas fa-circle-info text-cyan-400 text-lg"></i>
+        </button>
+    </footer>
+
+    <!-- Win Victory Modal -->
+    <div id="modal-win" class="modal-overlay fixed inset-0 bg-slate-950/80 backdrop-blur-md flex justify-center items-center z-50 p-4">
+        <div class="modal-box glass-panel bg-slate-900/90 border border-emerald-500/30 p-8 rounded-3xl max-w-sm w-full text-center shadow-2xl relative overflow-hidden">
+            <div class="w-20 h-20 bg-gradient-to-tr from-emerald-500 to-teal-300 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-950 text-4xl shadow-lg shadow-emerald-500/40">
+                <i class="fas fa-trophy"></i>
+            </div>
+            <h3 class="text-3xl font-extrabold text-white mb-1">Level Cleared!</h3>
+            <p class="text-slate-400 text-sm mb-4">Awesome job sorting all the liquids!</p>
+            
+            <div class="bg-slate-800/60 rounded-2xl p-4 mb-6 flex justify-around items-center border border-slate-700/50">
+                <div>
+                    <div class="text-xs text-slate-400 uppercase font-semibold">Moves</div>
+                    <div class="text-xl font-bold text-cyan-300" id="win-moves-count">0</div>
+                </div>
+                <div class="h-8 w-px bg-slate-700"></div>
+                <div>
+                    <div class="text-xs text-slate-400 uppercase font-semibold">Reward</div>
+                    <div class="text-xl font-bold text-amber-300 flex items-center gap-1 justify-center">
+                        +10 🪙
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="Game.nextLevel()" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-lg rounded-2xl shadow-lg shadow-emerald-500/30 hover:brightness-110 active:scale-98 transition-all flex items-center justify-center gap-2">
+                Next Level <i class="fas fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Mechanic Explanation / Tutorial Modal -->
+    <div id="modal-tutorial" class="modal-overlay fixed inset-0 bg-slate-950/80 backdrop-blur-md flex justify-center items-center z-50 p-4">
+        <div class="modal-box glass-panel bg-slate-900/95 border border-cyan-500/30 p-7 rounded-3xl max-w-md w-full text-center shadow-2xl relative">
+            <div id="tut-icon-box" class="w-16 h-16 bg-cyan-500/20 border border-cyan-400/40 rounded-2xl flex items-center justify-center mx-auto mb-4 text-cyan-300 text-3xl">
+                <i class="fas fa-lightbulb"></i>
+            </div>
+            <h3 id="tut-title" class="text-2xl font-bold text-white mb-2">New Mechanic Introduced!</h3>
+            <p id="tut-description" class="text-slate-300 text-sm leading-relaxed mb-6">
+                Here is how this new element works in the puzzle.
+            </p>
+            <button onclick="Game.closeTutorialModal()" class="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-500 text-white font-bold text-base rounded-2xl shadow-lg shadow-cyan-500/25 hover:brightness-110 active:scale-98 transition-all">
+                Got it, Let's Play!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Palette of distinct vibrant liquid colors
+        const COLOR_PALETTE = [
+            '#ef4444', // Red
+            '#3b82f6', // Blue
+            '#10b981', // Green
+            '#f59e0b', // Amber/Yellow
+            '#8b5cf6', // Purple
+            '#ec4899', // Pink
+            '#06b6d4', // Cyan
+            '#f97316', // Orange
+            '#84cc16', // Lime
+            '#6366f1', // Indigo
+            '#14b8a6', // Teal
+            '#d946ef'  // Fuchsia
+        ];
+
+        // Mechanics Definition for Tutorial Modals
+        const MECHANICS_HELP = {
+            rock: {
+                title: "Rock Sink Introduced!",
+                icon: "fa-gem",
+                color: "text-slate-400",
+                desc: "Rock Sinks act as one-way drains! You can pour any liquid into a Rock Sink, but you can NEVER pour liquid out of it. Plan carefully before filling it!"
+            },
+            blind: {
+                title: "Mystery Layers Introduced!",
+                icon: "fa-circle-question",
+                color: "text-purple-400",
+                desc: "Some bottles have hidden mystery layers marked with a '?'. The true color is only revealed once you pour away the liquids sitting on top!"
+            },
+            filter: {
+                title: "Filtered Bottles Introduced!",
+                icon: "fa-filter",
+                color: "text-amber-400",
+                desc: "Filtered bottles only accept liquids that match their required filter color badge! You cannot pour any other color into them."
+            },
+            capacity: {
+                title: "Varying Capacities Introduced!",
+                icon: "fa-ruler-vertical",
+                color: "text-cyan-400",
+                desc: "Not all bottles are created equal! Some bottles hold 3 units, while taller bottles can hold up to 5 units."
+            }
+        };
+
+        const Game = {
+            level: 1,
+            moves: 0,
+            coins: 0,
+            bottles: [], // { id, type: 'glass'|'rock'|'filter', filterColor, capacity, layers: [{color, hidden}] }
+            selectedIdx: null,
+            history: [],
+            isAnimating: false,
+            seenTutorials: new Set(),
+
+            init() {
+                // Load persistent coins and progress from localStorage
+                const savedCoins = localStorage.getItem('ws_coins');
+                const savedLevel = localStorage.getItem('ws_level');
+                this.coins = savedCoins ? parseInt(savedCoins, 10) : 0;
+                this.level = savedLevel ? parseInt(savedLevel, 10) : 1;
+
+                this.loadLevel(this.level);
+            },
+
+            saveProgress() {
+                localStorage.setItem('ws_coins', this.coins);
+                localStorage.setItem('ws_level', this.level);
+            },
+
+            generateLevel(levelNum) {
+                // Determine difficulty parameters based on level range
+                const numColors = Math.min(3 + Math.floor((levelNum - 1) / 3), COLOR_PALETTE.length);
+                const colors = COLOR_PALETTE.slice(0, numColors);
+                const emptyBottlesCount = 2;
+
+                // Determine special mechanics active for this level
+                const hasRock = levelNum >= 5 && (levelNum % 4 === 1);
+                const hasBlind = levelNum >= 3 && (levelNum % 3 === 0);
+                const hasFilter = levelNum >= 7 && (levelNum % 5 === 2);
+                const hasVarCapacity = levelNum >= 8 && (levelNum % 6 === 0);
+
+                // 1. Create initial solved state
+                let bottleConfigs = [];
+                for (let i = 0; i < numColors; i++) {
+                    let cap = 4;
+                    if (hasVarCapacity && i === 0) cap = 3;
+                    if (hasVarCapacity && i === 1) cap = 5;
+
+                    let layers = [];
+                    for (let c = 0; c < cap; c++) {
+                        layers.push({ color: colors[i], hidden: false });
+                    }
+                    bottleConfigs.push({
+                        id: i,
+                        type: 'glass',
+                        filterColor: null,
+                        capacity: cap,
+                        layers: layers
+                    });
+                }
+
+                // Add empty bottles
+                for (let e = 0; e < emptyBottlesCount; e++) {
+                    bottleConfigs.push({
+                        id: numColors + e,
+                        type: 'glass',
+                        filterColor: null,
+                        capacity: 4,
+                        layers: []
+                    });
+                }
+
+                // 2. Perform Reverse Un-Pouring to scramble level solvably
+                const scrambleCount = 40 + (levelNum * 3);
+                for (let step = 0; step < scrambleCount; step++) {
+                    let validReverseMoves = [];
+
+                    for (let src = 0; src < bottleConfigs.length; src++) {
+                        if (bottleConfigs[src].layers.length === 0) continue;
+
+                        let colorToMove = bottleConfigs[src].layers[bottleConfigs[src].layers.length - 1].color;
+
+                        for (let dest = 0; dest < bottleConfigs.length; dest++) {
+                            if (src === dest) continue;
+                            if (bottleConfigs[dest].layers.length >= bottleConfigs[dest].capacity) continue;
+
+                            let sourceRemainingTop = bottleConfigs[src].layers.length > 1 ? 
+                                bottleConfigs[src].layers[bottleConfigs[src].layers.length - 2].color : null;
+
+                            if (sourceRemainingTop === null || sourceRemainingTop === colorToMove) {
+                                validReverseMoves.push({ s: src, d: dest });
+                            }
+                        }
+                    }
+
+                    if (validReverseMoves.length > 0) {
+                        let move = validReverseMoves[Math.floor(Math.random() * validReverseMoves.length)];
+                        let poppedLayer = bottleConfigs[move.s].layers.pop();
+                        bottleConfigs[move.d].layers.push(poppedLayer);
+                    }
+                }
+
+                // 3. Apply Special Mechanic Overlay Attributes
+                if (hasRock) {
+                    // Turn one empty bottle into a Rock Sink
+                    let emptyIdx = bottleConfigs.findIndex(b => b.layers.length === 0);
+                    if (emptyIdx !== -1) {
+                        bottleConfigs[emptyIdx].type = 'rock';
+                    }
+                }
+
+                if (hasFilter) {
+                    // Turn one empty or filled bottle into Filtered
+                    let targetIdx = bottleConfigs.findIndex(b => b.type === 'glass' && b.layers.length === 0);
+                    if (targetIdx !== -1) {
+                        bottleConfigs[targetIdx].type = 'filter';
+                        bottleConfigs[targetIdx].filterColor = colors[0];
+                    }
+                }
+
+                if (hasBlind) {
+                    // Mask lower layers in bottles as hidden mystery
+                    bottleConfigs.forEach(b => {
+                        if (b.layers.length > 1) {
+                            for (let idx = 0; idx < b.layers.length - 1; idx++) {
+                                if (Math.random() > 0.4) {
+                                    b.layers[idx].hidden = true;
+                                }
+                            }
+                        }
+                    });
+                }
+
+                return bottleConfigs;
+            },
+
+            loadLevel(lvl) {
+                this.level = Math.min(Math.max(1, lvl), 500);
+                this.moves = 0;
+                this.history = [];
+                this.selectedIdx = null;
+                this.isAnimating = false;
+
+                this.bottles = this.generateLevel(this.level);
+                this.saveProgress();
+                this.render();
+                this.checkAndTriggerTutorials();
+            },
+
+            checkAndTriggerTutorials() {
+                if (this.bottles.some(b => b.type === 'rock') && !this.seenTutorials.has('rock')) {
+                    this.showTutorialModal('rock');
+                } else if (this.bottles.some(b => b.layers.some(l => l.hidden)) && !this.seenTutorials.has('blind')) {
+                    this.showTutorialModal('blind');
+                } else if (this.bottles.some(b => b.type === 'filter') && !this.seenTutorials.has('filter')) {
+                    this.showTutorialModal('filter');
+                } else if (this.bottles.some(b => b.capacity !== 4) && !this.seenTutorials.has('capacity')) {
+                    this.showTutorialModal('capacity');
+                }
+            },
+
+            showTutorialModal(key) {
+                const info = MECHANICS_HELP[key];
+                if (!info) return;
+
+                document.getElementById('tut-icon-box').className = `w-16 h-16 bg-slate-800 border border-slate-700 rounded-2xl flex items-center justify-center mx-auto mb-4 ${info.color} text-3xl`;
+                document.getElementById('tut-icon-box').innerHTML = `<i class="fas ${info.icon}"></i>`;
+                document.getElementById('tut-title').innerText = info.title;
+                document.getElementById('tut-description').innerText = info.desc;
+
+                document.getElementById('modal-tutorial').classList.add('active');
+                this.seenTutorials.add(key);
+            },
+
+            closeTutorialModal() {
+                document.getElementById('modal-tutorial').classList.remove('active');
+            },
+
+            showLevelHelp() {
+                if (this.bottles.some(b => b.type === 'rock')) this.showTutorialModal('rock');
+                else if (this.bottles.some(b => b.layers.some(l => l.hidden))) this.showTutorialModal('blind');
+                else if (this.bottles.some(b => b.type === 'filter')) this.showTutorialModal('filter');
+                else if (this.bottles.some(b => b.capacity !== 4)) this.showTutorialModal('capacity');
+                else {
+                    this.showTutorialModal('capacity'); // fallback info
+                }
+            },
+
+            render() {
+                document.getElementById('lbl-level').innerText = this.level;
+                document.getElementById('lbl-moves').innerText = this.moves;
+                document.getElementById('lbl-coins').innerText = this.coins;
+
+                document.getElementById('btn-undo').disabled = this.history.length === 0 || this.isAnimating;
+                document.getElementById('btn-powerup-add').disabled = this.coins < 50 || this.isAnimating;
+                document.getElementById('btn-powerup-shuffle').disabled = this.coins < 30 || this.isAnimating;
+
+                const boardEl = document.getElementById('game-board');
+                boardEl.innerHTML = '';
+
+                this.bottles.forEach((bottle, index) => {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = `bottle-wrapper ${this.selectedIdx === index ? 'selected' : ''}`;
+                    wrapper.id = `bottle-wrapper-${index}`;
+                    wrapper.onclick = () => this.handleBottleClick(index);
+
+                    // Filter badge if applicable
+                    if (bottle.type === 'filter' && bottle.filterColor) {
+                        const badge = document.createElement('div');
+                        badge.className = 'filter-badge';
+                        badge.style.borderColor = bottle.filterColor;
+                        badge.innerText = 'FILTER';
+                        wrapper.appendChild(badge);
+                    }
+
+                    // Bottle lip
+                    const lip = document.createElement('div');
+                    lip.className = 'bottle-lip';
+                    wrapper.appendChild(lip);
+
+                    // Main bottle body
+                    const bDiv = document.createElement('div');
+                    bDiv.className = `bottle ${bottle.type === 'rock' ? 'rock-sink' : ''}`;
+                    // Calculate dynamic height based on bottle capacity (40px per layer unit)
+                    const pixelHeight = bottle.capacity * 42;
+                    bDiv.style.height = `${pixelHeight}px`;
+
+                    // Render liquid layers inside bottle
+                    bottle.layers.forEach((layer) => {
+                        const lDiv = document.createElement('div');
+                        lDiv.className = `water-layer ${layer.hidden ? 'hidden-layer' : ''}`;
+                        lDiv.style.height = `${100 / bottle.capacity}%`;
+                        if (!layer.hidden) {
+                            lDiv.style.backgroundColor = layer.color;
+                        }
+                        bDiv.appendChild(lDiv);
+                    });
+
+                    wrapper.appendChild(bDiv);
+                    boardEl.appendChild(wrapper);
+                });
+            },
+
+            handleBottleClick(index) {
+                if (this.isAnimating) return;
+
+                if (this.selectedIdx === null) {
+                    // Selecting a bottle
+                    const source = this.bottles[index];
+                    if (source.layers.length === 0) return; // Cannot select empty bottle
+
+                    // Cannot pour FROM a Rock Sink
+                    if (source.type === 'rock') {
+                        this.pulseBottleWarning(index);
+                        return;
+                    }
+
+                    this.selectedIdx = index;
+                    this.render();
+                } else {
+                    if (this.selectedIdx === index) {
+                        // Deselect if tapping same bottle
+                        this.selectedIdx = null;
+                        this.render();
+                    } else if (this.canPour(this.selectedIdx, index)) {
+                        // Perform Pour
+                        this.executePour(this.selectedIdx, index);
+                    } else {
+                        // Invalid move: change selection if target is valid non-empty bottle
+                        if (this.bottles[index].layers.length > 0 && this.bottles[index].type !== 'rock') {
+                            this.selectedIdx = index;
+                        } else {
+                            this.selectedIdx = null;
+                        }
+                        this.render();
+                    }
+                }
+            },
+
+            pulseBottleWarning(index) {
+                const el = document.getElementById(`bottle-wrapper-${index}`);
+                if (!el) return;
+                el.style.transform = 'shake 0.3s ease';
+                setTimeout(() => { el.style.transform = ''; }, 300);
+            },
+
+            canPour(srcIdx, destIdx) {
+                const src = this.bottles[srcIdx];
+                const dest = this.bottles[destIdx];
+
+                if (src.layers.length === 0) return false;
+                if (dest.layers.length >= dest.capacity) return false;
+
+                const topSrcLayer = src.layers[src.layers.length - 1];
+
+                // Target Filter Check
+                if (dest.type === 'filter' && dest.layers.length === 0) {
+                    if (topSrcLayer.color !== dest.filterColor) return false;
+                }
+
+                // If dest is Rock Sink, accepts any color liquid!
+                if (dest.type === 'rock') return true;
+
+                if (dest.layers.length === 0) return true;
+
+                const topDestLayer = dest.layers[dest.layers.length - 1];
+                return topDestLayer.color === topSrcLayer.color;
+            },
+
+            async executePour(srcIdx, destIdx) {
+                this.isAnimating = true;
+                const src = this.bottles[srcIdx];
+                const dest = this.bottles[destIdx];
+
+                // Record history for Undo
+                this.history.push(JSON.parse(JSON.stringify(this.bottles)));
+
+                const topColor = src.layers[src.layers.length - 1].color;
+
+                // Calculate how many layers can be moved
+                let layersToMove = 0;
+                for (let i = src.layers.length - 1; i >= 0; i--) {
+                    if (src.layers[i].color === topColor && dest.layers.length + layersToMove < dest.capacity) {
+                        layersToMove++;
+                    } else break;
+                }
+
+                const srcEl = document.getElementById(`bottle-wrapper-${srcIdx}`);
+                const destEl = document.getElementById(`bottle-wrapper-${destIdx}`);
+
+                // Tilt Animation
+                const tiltDirection = srcIdx < destIdx ? 'pouring-right' : 'pouring-left';
+                srcEl.classList.add(tiltDirection);
+
+                await new Promise(r => setTimeout(r, 200));
+
+                // Create Pouring Stream
+                const boardRect = document.getElementById('game-board').getBoundingClientRect();
+                const srcRect = srcEl.getBoundingClientRect();
+                const destRect = destEl.getBoundingClientRect();
+
+                const stream = document.createElement('div');
+                stream.className = 'pour-stream';
+                stream.style.backgroundColor = topColor;
+                stream.style.left = `${(srcIdx < destIdx ? srcRect.right - 12 : srcRect.left + 4) - boardRect.left}px`;
+                stream.style.top = `${srcRect.top - boardRect.top + 20}px`;
+                document.getElementById('game-board').appendChild(stream);
+
+                // Extend stream to dest bottle
+                setTimeout(() => {
+                    stream.style.height = `${Math.max(20, destRect.top - srcRect.top + 30)}px`;
+                }, 20);
+
+                await new Promise(r => setTimeout(r, 250));
+
+                // Move liquid layers in state
+                for (let i = 0; i < layersToMove; i++) {
+                    dest.layers.push(src.layers.pop());
+                }
+
+                // Reveal mystery hidden layer if newly exposed on top
+                if (src.layers.length > 0) {
+                    src.layers[src.layers.length - 1].hidden = false;
+                }
+
+                this.moves++;
+                this.selectedIdx = null;
+                this.render();
+
+                // Clean up stream & tilt animation
+                stream.remove();
+                if (document.getElementById(`bottle-wrapper-${srcIdx}`)) {
+                    document.getElementById(`bottle-wrapper-${srcIdx}`).classList.remove(tiltDirection);
+                }
+
+                await new Promise(r => setTimeout(r, 150));
+                this.isAnimating = false;
+
+                // Check Win
+                if (this.checkWinCondition()) {
+                    this.handleWin();
+                }
+            },
+
+            checkWinCondition() {
+                return this.bottles.every(b => {
+                    if (b.layers.length === 0) return true;
+                    if (b.type === 'rock') return true; // Rock sink doesn't need to be sorted
+                    if (b.layers.length < b.capacity) return false;
+                    return b.layers.every(l => l.color === b.layers[0].color && !l.hidden);
+                });
+            },
+
+            handleWin() {
+                this.coins += 10;
+                this.saveProgress();
+                this.triggerConfetti();
+
+                document.getElementById('win-moves-count').innerText = this.moves;
+                document.getElementById('lbl-coins').innerText = this.coins;
+
+                setTimeout(() => {
+                    document.getElementById('modal-win').classList.add('active');
+                }, 400);
+            },
+
+            triggerConfetti() {
+                for (let i = 0; i < 60; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti-particle';
+                    confetti.style.left = `${Math.random() * 100}vw`;
+                    confetti.style.backgroundColor = COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)];
+                    confetti.style.animationDuration = `${2 + Math.random() * 2.5}s`;
+                    document.body.appendChild(confetti);
+                    setTimeout(() => confetti.remove(), 4500);
+                }
+            },
+
+            nextLevel() {
+                document.getElementById('modal-win').classList.remove('active');
+                this.loadLevel(this.level + 1);
+            },
+
+            restartLevel() {
+                this.loadLevel(this.level);
+            },
+
+            undoMove() {
+                if (this.history.length === 0 || this.isAnimating) return;
+                this.bottles = this.history.pop();
+                this.selectedIdx = null;
+                this.moves = Math.max(0, this.moves - 1);
+                this.render();
+            },
+
+            buyAddBottle() {
+                if (this.coins < 50 || this.isAnimating) return;
+
+                this.coins -= 50;
+                this.saveProgress();
+
+                this.bottles.push({
+                    id: Date.now(),
+                    type: 'glass',
+                    filterColor: null,
+                    capacity: 4,
+                    layers: []
+                });
+
+                this.render();
+            },
+
+            buySingleShuffle() {
+                if (this.coins < 30 || this.isAnimating) return;
+
+                // Pick candidate bottle to shuffle
+                let targetIdx = this.selectedIdx;
+
+                if (targetIdx === null || this.bottles[targetIdx].layers.length <= 1) {
+                    // Find first non-completed bottle with >= 2 layers
+                    targetIdx = this.bottles.findIndex(b => b.layers.length > 1 && b.type !== 'rock');
+                }
+
+                if (targetIdx === -1) return;
+
+                this.coins -= 30;
+                this.saveProgress();
+
+                const bottle = this.bottles[targetIdx];
+
+                // Shuffle layers inside THIS SINGLE BOTTLE
+                for (let i = bottle.layers.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [bottle.layers[i], bottle.layers[j]] = [bottle.layers[j], bottle.layers[i]];
+                }
+
+                // Un-hide all layers inside shuffled bottle
+                bottle.layers.forEach(l => l.hidden = false);
+
+                this.selectedIdx = null;
+
+                // Animate bottle bounce feedback
+                const wrapper = document.getElementById(`bottle-wrapper-${targetIdx}`);
+                if (wrapper) {
+                    wrapper.style.transform = 'scale(1.15) rotate(10deg)';
+                    setTimeout(() => { wrapper.style.transform = ''; }, 300);
+                }
+
+                this.render();
+            }
+        };
+
+        window.onload = () => {
+            Game.init();
+        };
+    </script>
+</body>
+</html>
